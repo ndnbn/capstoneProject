@@ -24,4 +24,4 @@ services:
     staticPublishPath: ./dist
     envVars:
       - key: VITE_API_URL
-        value: https://govai-capstoneproject-api.onrender.com/api
+        sync: false
