@@ -2,7 +2,12 @@ import { useState, useRef, useEffect } from "react";
 import "./App.css";
 import heroImage from "./assets/ChatGPT Image Oct 2, 2026, 11_00_48 AM.png";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
+const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, "");
+const API_BASE_URL = configuredApiUrl
+  ? configuredApiUrl.endsWith("/api")
+    ? configuredApiUrl
+    : `${configuredApiUrl}/api`
+  : "/api";
 
 const getInitials = (name) => {
   const initials = (name || "")

@@ -72,8 +72,8 @@ Open the Vite URL (e.g. `http://localhost:5173`) in your browser.
 ### Deploy to Render
 
 1. Push the project to GitHub and create a new Blueprint from the repository in the [Render Dashboard](https://dashboard.render.com).
-2. Render reads `render.yaml` to create the static frontend and Java API.
-3. When prompted, set `VITE_API_URL` to the backend service URL ending in `/api` and enter your hosted MySQL connection values for `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD`. Keep these values in Render's environment settings; do not commit them.
+2. Render reads `render.yaml` to create the static frontend and Java API. The frontend API URL is automatically set from the backend service's public URL.
+3. Enter your hosted MySQL connection values when Render prompts for `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD`. Keep these values in Render's environment settings; do not commit them.
 4. After both services finish deploying, open the frontend's `onrender.com` URL. The API health endpoint is available at `/api/health` on the backend URL.
 
 Render does not provide a managed MySQL database, so provide an existing hosted MySQL instance. For other hosts, set `VITE_API_URL` to the backend base URL ending in `/api`.

@@ -24,4 +24,7 @@ services:
     staticPublishPath: ./dist
     envVars:
       - key: VITE_API_URL
-        sync: false
+        fromService:
+          type: web
+          name: govai-capstoneproject-api
+          envVarKey: RENDER_EXTERNAL_URL
