@@ -10,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 
 public class Database {
@@ -20,6 +21,8 @@ public class Database {
     private static String dbPass = System.getenv().getOrDefault("DB_PASSWORD", "MySQL");
 
     public record UserRecord(int id, String name, String email, String passwordHash) {}
+    public record LoginLogRecord(String email, String status, String loginTime) {}
+    public record LoginLogSnapshot(long totalRecords, List<LoginLogRecord> records) {}
 
     public static void init() {
         try {
@@ -148,6 +151,37 @@ public class Database {
         } catch (SQLException e) {
             System.err.println("Error recording login log: " + e.getMessage());
         }
+    }
+
+    public static LoginLogSnapshot getLoginLogSnapshot() throws SQLException {
+        long totalRecords;
+        List<LoginLogRecord> records = new ArrayList<>();
+
+        try (Connection conn = getConnection();
+             Statement countStatement = conn.createStatement();
+             ResultSet countResult = countStatement.executeQuery("SELECT COUNT(*) FROM login_logs")) {
+            if (!countResult.next()) {
+                throw new SQLException("Could not count login records.");
+            }
+            totalRecords = countResult.getLong(1);
+        }
+
+        String sql = "SELECT email, status, login_time FROM login_logs " +
+                "ORDER BY login_time DESC, id DESC LIMIT 500";
+        try (Connection conn = getConnection();
+             Statement statement = conn.createStatement();
+             ResultSet result = statement.executeQuery(sql)) {
+            while (result.next()) {
+                java.sql.Timestamp loginTime = result.getTimestamp("login_time");
+                records.add(new LoginLogRecord(
+                        result.getString("email"),
+                        result.getString("status"),
+                        loginTime == null ? "" : loginTime.toInstant().toString()
+                ));
+            }
+        }
+
+        return new LoginLogSnapshot(totalRecords, records);
     }
 
     public static void updateLastLogin(int userId) {

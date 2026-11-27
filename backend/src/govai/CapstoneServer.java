@@ -8,6 +8,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.sql.SQLException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
@@ -25,6 +26,7 @@ public class CapstoneServer {
         server.createContext("/api/health", CapstoneServer::handleHealth);
         server.createContext("/api/register", CapstoneServer::handleRegister);
         server.createContext("/api/login", CapstoneServer::handleLogin);
+        server.createContext("/api/admin/login-logs", CapstoneServer::handleAdminLoginLogs);
         server.setExecutor(null);
         server.start();
         System.out.println("GovAI backend running at http://localhost:" + port);
@@ -98,6 +100,73 @@ public class CapstoneServer {
 
     private static void handleLogin(HttpExchange exchange) throws IOException {
         handleAuth(exchange, true);
+    }
+
+    private static void handleAdminLoginLogs(HttpExchange exchange) throws IOException {
+        String allowedOrigin = System.getenv("ADMIN_ALLOWED_ORIGIN");
+        if (allowedOrigin == null || allowedOrigin.isBlank()) {
+            send(exchange, 503, "{\"error\":\"Admin access is not configured.\"}");
+            return;
+        }
+
+        String requestOrigin = exchange.getRequestHeaders().getFirst("Origin");
+        if (!allowedOrigin.equals(requestOrigin)) {
+            send(exchange, 403, "{\"error\":\"Access denied.\"}", allowedOrigin);
+            return;
+        }
+
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            send(exchange, 204, "", allowedOrigin);
+            return;
+        }
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            send(exchange, 405, "{\"error\":\"Method not allowed\"}", allowedOrigin);
+            return;
+        }
+
+        String expectedKey = System.getenv("ADMIN_API_KEY");
+        if (expectedKey == null || expectedKey.isBlank()) {
+            send(exchange, 503, "{\"error\":\"Admin access is not configured.\"}", allowedOrigin);
+            return;
+        }
+
+        String authorization = exchange.getRequestHeaders().getFirst("Authorization");
+        String bearerPrefix = "Bearer ";
+        String providedKey = authorization != null && authorization.startsWith(bearerPrefix)
+                ? authorization.substring(bearerPrefix.length())
+                : "";
+        if (!MessageDigest.isEqual(
+                expectedKey.getBytes(StandardCharsets.UTF_8),
+                providedKey.getBytes(StandardCharsets.UTF_8))) {
+            send(exchange, 401, "{\"error\":\"Invalid admin access key.\"}", allowedOrigin);
+            return;
+        }
+
+        try {
+            Database.LoginLogSnapshot snapshot = Database.getLoginLogSnapshot();
+            StringBuilder body = new StringBuilder("{\"totalRecords\":")
+                    .append(snapshot.totalRecords())
+                    .append(",\"records\":[");
+            for (int index = 0; index < snapshot.records().size(); index++) {
+                if (index > 0) {
+                    body.append(',');
+                }
+                Database.LoginLogRecord record = snapshot.records().get(index);
+                body.append("{\"email\":\"")
+                        .append(json(record.email()))
+                        .append("\",\"status\":\"")
+                        .append(json(record.status()))
+                        .append("\",\"loginTime\":\"")
+                        .append(json(record.loginTime()))
+                        .append("\"}");
+            }
+            body.append("]}");
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            send(exchange, 200, body.toString(), allowedOrigin);
+        } catch (SQLException exception) {
+            System.err.println("Error fetching login records: " + exception.getMessage());
+            send(exchange, 500, "{\"error\":\"Could not load login records.\"}", allowedOrigin);
+        }
     }
 
     private static void handleAuth(HttpExchange exchange, boolean login) throws IOException {
@@ -243,9 +312,13 @@ public class CapstoneServer {
     }
 
     private static void send(HttpExchange exchange, int status, String body) throws IOException {
-        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+        send(exchange, status, body, "*");
+    }
+
+    private static void send(HttpExchange exchange, int status, String body, String allowedOrigin) throws IOException {
+        exchange.getResponseHeaders().set("Access-Control-Allow-Origin", allowedOrigin);
         exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
-        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
+        exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, Authorization");
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.sendResponseHeaders(status, bytes.length);

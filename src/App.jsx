@@ -1,13 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import "./App.css";
 import heroImage from "./assets/ChatGPT Image Oct 2, 2026, 11_00_48 AM.png";
-
-const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, "");
-const API_BASE_URL = configuredApiUrl
-  ? configuredApiUrl.endsWith("/api")
-    ? configuredApiUrl
-    : `${configuredApiUrl}/api`
-  : "/api";
+import AdminDashboard from "./AdminDashboard.jsx";
+import { API_BASE_URL } from "./api.js";
 
 const getInitials = (name) => {
   const initials = (name || "")
@@ -743,7 +738,7 @@ const ALL_STATES = [
 const ALL_EDUCATIONS = ["Intermediate", "Diploma", "B.Tech", "Postgraduate"];
 const ALL_CATEGORIES = ["General", "OBC", "SC", "ST"];
 
-function App() {
+function MainApp() {
   const [authUser, setAuthUser] = useState(
     () =>
       localStorage.getItem("govaiUser") || sessionStorage.getItem("govaiUser"),
@@ -2642,6 +2637,14 @@ function App() {
         </footer>
       </main>
     </div>
+  );
+}
+
+function App() {
+  return window.location.pathname === "/admin" ? (
+    <AdminDashboard />
+  ) : (
+    <MainApp />
   );
 }
 
