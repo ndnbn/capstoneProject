@@ -1,6 +1,6 @@
 # GovAI - Multilingual Government Scheme Assistant
 
-GovAI is a multilingual government-scheme discovery platform built with **React**, **Vite**, and a **Java backend API** backed by a **MySQL Database**.
+GovAI is a multilingual government-scheme discovery platform built with **React**, **Vite**, and a **Java backend API**. Local development uses MySQL; the Render deployment can use free hosted PostgreSQL.
 
 ---
 
@@ -11,8 +11,8 @@ GovAI is a multilingual government-scheme discovery platform built with **React*
 ├── public/               # Static frontend assets
 ├── backend/              # Java Backend API
 │   ├── src/              # Java source code (CapstoneServer.java, Database.java)
-│   ├── lib/              # MySQL JDBC Connector jar
-│   └── schema.sql        # MySQL database & table schema
+│   ├── lib/              # JDBC drivers
+│   └── schema.sql        # Local MySQL database & table schema
 ├── package.json          # Node dependencies & Vite scripts
 └── vite.config.js        # Vite build & proxy configuration
 ```
@@ -23,7 +23,7 @@ GovAI is a multilingual government-scheme discovery platform built with **React*
 
 - **Node.js** (v18+) & **npm**
 - **Java JDK** (17+)
-- **MySQL Server** (5.5+ or 8.x)
+- **MySQL Server** (5.5+ or 8.x) for local development
 
 ---
 
@@ -42,6 +42,8 @@ GovAI is a multilingual government-scheme discovery platform built with **React*
 - `DB_NAME`: default `govai_db`
 - `DB_USER`: default `root`
 - `DB_PASSWORD`: default `MySQL` (or configured password)
+- `DB_TYPE`: defaults to `mysql`; use `postgres` with a hosted PostgreSQL database
+- `DATABASE_URL`: optional PostgreSQL JDBC or connection URI
 - `PORT`: default `8080`
 
 ---
@@ -71,10 +73,11 @@ Open the Vite URL (e.g. `http://localhost:5173`) in your browser.
 
 ### Deploy to Render
 
-1. Push the project to GitHub and create a new Blueprint from the repository in the [Render Dashboard](https://dashboard.render.com).
-2. Render reads `render.yaml` to create the static frontend and Java API. The frontend API URL is automatically set from the backend service's public URL.
-3. Enter your cloud MySQL connection values when Render prompts for `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD`. Keep these values in Render's environment settings; do not commit them.
-4. Set `ADMIN_API_KEY` to a strong private key and `ADMIN_ALLOWED_ORIGIN` to the frontend's origin (for example, `https://your-site.onrender.com`). Keep the key private; do not add it to the frontend or commit it.
-5. After both services finish deploying, open the frontend's `onrender.com` URL. Add `/admin` to view login records after entering the admin key. The API health endpoint is available at `/api/health` on the backend URL.
+1. Create a PostgreSQL project on [Neon's free plan](https://console.neon.tech/app/projects), choosing a region near your Render service (for example, Singapore).
+2. In Neon, copy the PostgreSQL connection URI from **Connect**. The backend accepts `postgresql://...` or `jdbc:postgresql://...`.
+3. In the Render backend service's environment settings, set `DB_TYPE=postgres` and `DATABASE_URL` to that connection URI. Keep the URI private; never commit it. The backend creates its `users` and `login_logs` tables on startup.
+4. Keep the API on Render's free plan (`plan: free` in `render.yaml`). The frontend API URL is configured from the backend service's public URL.
+5. Set `ADMIN_API_KEY` to a strong private key and `ADMIN_ALLOWED_ORIGIN` to the frontend's origin. Keep the key private; do not add it to the frontend or commit it.
+6. After both services finish deploying, open the frontend's `onrender.com` URL. Add `/admin` to view login records after entering the admin key. The API health endpoint is available at `/api/health` on the backend URL.
 
-Render does not provide a managed MySQL database, so provide an existing hosted MySQL instance. For other hosts, set `VITE_API_URL` to the backend base URL ending in `/api`.
+Neon's free plan is $0 with no credit card, but has usage limits (including 1 GB of database storage and 100 compute-hours per project) and automatically suspends idle compute. Render's free API service can also spin down when idle. Existing records in a local MySQL database are not copied automatically. For other hosts, set `VITE_API_URL` to the backend base URL ending in `/api`.
