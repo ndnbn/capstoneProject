@@ -50,47 +50,61 @@ public class Database {
     }
 
     private static boolean testAndInitialize() {
+        try (Connection dbConn = getConnection()) {
+            createTables(dbConn);
+            System.out.println("MySQL database '" + dbName + "' and tables initialized successfully.");
+            return true;
+        } catch (SQLException e) {
+            if (e.getErrorCode() != 1049) {
+                System.err.println("MySQL connection attempt failed (" + dbUser + "@" + dbHost + ":" + dbPort + "): " + e.getMessage());
+                return false;
+            }
+        }
+
         String serverUrl = "jdbc:mysql://" + dbHost + ":" + dbPort + "/?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC";
         try (Connection conn = DriverManager.getConnection(serverUrl, dbUser, dbPass);
              Statement stmt = conn.createStatement()) {
-
             stmt.executeUpdate("CREATE DATABASE IF NOT EXISTS " + dbName + " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-
-            try (Connection dbConn = getConnection();
-                 Statement dbStmt = dbConn.createStatement()) {
-
-                // Create users table
-                dbStmt.executeUpdate(
-                    "CREATE TABLE IF NOT EXISTS users (" +
-                    "  id INT AUTO_INCREMENT PRIMARY KEY," +
-                    "  name VARCHAR(255) NOT NULL," +
-                    "  email VARCHAR(191) NOT NULL UNIQUE," +
-                    "  password_hash VARCHAR(255) NOT NULL," +
-                    "  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP," +
-                    "  last_login TIMESTAMP NULL DEFAULT NULL" +
-                    ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
-                );
-
-                // Create login_logs table to track who logs in and when
-                dbStmt.executeUpdate(
-                    "CREATE TABLE IF NOT EXISTS login_logs (" +
-                    "  id INT AUTO_INCREMENT PRIMARY KEY," +
-                    "  user_id INT NULL," +
-                    "  email VARCHAR(191) NOT NULL," +
-                    "  status VARCHAR(50) NOT NULL," +
-                    "  login_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP," +
-                    "  ip_address VARCHAR(100) NULL," +
-                    "  INDEX idx_email (email)," +
-                    "  INDEX idx_login_time (login_time)" +
-                    ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
-                );
-
-                System.out.println("MySQL database '" + dbName + "' and tables initialized successfully.");
-                return true;
-            }
         } catch (SQLException e) {
-            System.err.println("MySQL connection attempt failed (" + dbUser + "@" + dbHost + ":" + dbPort + "): " + e.getMessage());
+            System.err.println("MySQL database '" + dbName + "' is unavailable and could not be created: " + e.getMessage());
             return false;
+        }
+
+        try (Connection dbConn = getConnection()) {
+            createTables(dbConn);
+            System.out.println("MySQL database '" + dbName + "' and tables initialized successfully.");
+            return true;
+        } catch (SQLException e) {
+            System.err.println("MySQL table initialization failed for database '" + dbName + "': " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static void createTables(Connection connection) throws SQLException {
+        try (Statement stmt = connection.createStatement()) {
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS users (" +
+                "  id INT AUTO_INCREMENT PRIMARY KEY," +
+                "  name VARCHAR(255) NOT NULL," +
+                "  email VARCHAR(191) NOT NULL UNIQUE," +
+                "  password_hash VARCHAR(255) NOT NULL," +
+                "  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP," +
+                "  last_login TIMESTAMP NULL DEFAULT NULL" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            );
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS login_logs (" +
+                "  id INT AUTO_INCREMENT PRIMARY KEY," +
+                "  user_id INT NULL," +
+                "  email VARCHAR(191) NOT NULL," +
+                "  status VARCHAR(50) NOT NULL," +
+                "  login_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP," +
+                "  ip_address VARCHAR(100) NULL," +
+                "  INDEX idx_email (email)," +
+                "  INDEX idx_login_time (login_time)" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+            );
         }
     }
 
